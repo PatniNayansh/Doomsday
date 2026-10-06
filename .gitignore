@@ -30,3 +30,8 @@ __pycache__/
 *.pyo
 config-err.txt
 jenga_push.zip
+
+# Superseded one-off notes, kept out of the tree (content lives in context.md)
+NEXT-STEPS.md
+PASTE-INTO-VIAM.md
+camview/

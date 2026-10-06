@@ -13,6 +13,7 @@ import asyncio
 import csv
 import datetime
 import json
+import math
 import os
 import random
 import sys
@@ -51,9 +52,13 @@ async def main():
     ap.add_argument("--block", type=str, default=None, help="layer,slot e.g. 5,1")
     ap.add_argument("--count", type=int, default=0, help="stop after N attempts (0 = no limit)")
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--baseline", action="store_true",
+                    help="free-air torque reference beside the tower, then exit")
+    ap.add_argument("--no-video", action="store_true", help="skip the per-attempt video")
     args = ap.parse_args()
 
     from tower import HERE, TowerState, candidates, load_json
+    from tower import tip_point as tip_point_dry
     cfg = load_json("config.json")
     try:
         cal = load_json("calibration.json")
@@ -102,13 +107,33 @@ async def main():
             return
         print(f"Chosen: layer {b[0]}, {SLOT_NAME[b[1]]}")
         p = plan(g, cfg, theta, *b)
+        # The arm reports its FLANGE, which sits pencil_tip_offset_mm nearer the base
+        # than the tip. If that lands too near the base the arm has to fold onto
+        # itself and IK fails with a self-collision, so show it before anything moves.
+        off, nvec = cfg["pencil_tip_offset_mm"], g["n"]
+
+        def reach(tip):
+            return math.hypot(tip[0] - off * nvec[0], tip[1] - off * nvec[1])
+
+        print(f"  tower face is {math.hypot(*g['front_mid']):.0f} mm from the arm base")
         for k in ("standby", "clear", "start"):
-            print(f"  {k:8s} tip = ({p[k][0]:.1f}, {p[k][1]:.1f}, {p[k][2]:.1f}) mm")
+            print(f"  {k:8s} tip = ({p[k][0]:7.1f}, {p[k][1]:6.1f}, {p[k][2]:6.1f})  "
+                  f"flange reach {reach(p[k]):6.1f} mm")
+        deepest = tip_point_dry(g, b[0], b[1], cfg["push_depth_mm"])
+        print(f"  {'deepest':8s} tip = ({deepest[0]:7.1f}, {deepest[1]:6.1f}, "
+              f"{deepest[2]:6.1f})  flange reach {reach(deepest):6.1f} mm")
+        worst = min(reach(p[k]) for k in ("standby", "clear", "start"))
+        if worst < 150:
+            print(f"  WARNING: smallest flange reach is {worst:.0f} mm. Under about "
+                  "150 mm the arm folds onto itself and IK will fail with a "
+                  "self-collision. Reduce standby_distance_mm / clear_distance_mm.")
         print(f"  push steps (mm past face): {p['depths']}")
         return
 
+    import storage
     from viam.components.arm import Arm
     from viam.components.gripper import Gripper
+    from recorder import AttemptRecorder
     from common import (MarkerWatch, ask, close_machines, connect_machines, get_cameras,
                         grab, pose_dict, pose_for_tip, save_frames)
     from tower import tip_point
@@ -127,8 +152,48 @@ async def main():
     overview = cams[cfg["overview_camera"]]
     marker = MarkerWatch(cfg["marker_id"])
 
-    async def go(tip):
-        await arm.move_to_position(pose(tip))
+    async def go(tip, retries=1):
+        """Straight-line move of the pencil tip, retried once on a transient cancel.
+
+        Viam answers 'context canceled' when something else takes the arm part way
+        through a move - most often the arm's TEST panel left open in the Viam app.
+        Moving to an absolute pose is idempotent, so one retry is safe and beats
+        losing a whole attempt to a stray click.
+        """
+        for attempt in range(retries + 1):
+            try:
+                await arm.move_to_position(pose(tip))
+                return
+            except Exception as e:
+                if attempt < retries and "context canceled" in str(e).lower():
+                    print("  (the move was cancelled by something else touching the arm "
+                          "- retrying once)")
+                    await asyncio.sleep(0.5)
+                    continue
+                raise
+
+    async def preflight():
+        """Refuse to start if the arm is in no state to be driven."""
+        problems = []
+        try:
+            if await arm.get_manual_mode():
+                problems.append("the arm is in MANUAL mode and will cancel motion "
+                                "commands. Run: python manual_mode.py off")
+        except Exception as e:
+            print(f"  (could not read manual mode: {str(e)[:70]})")
+        try:
+            err = [float(v) for v in
+                   dict(await arm.do_command({"get_error": True})).get("error info", [])]
+            if any(err):
+                problems.append(f"the arm is in an error state (code {err[0]:.0f}). Check "
+                                "the tower and the pencil, then clear it deliberately - "
+                                "this script will not clear it for you.")
+        except Exception as e:
+            print(f"  (could not read the error state: {str(e)[:70]})")
+        for pr in problems:
+            print("  PROBLEM:", pr)
+        if problems:
+            raise SystemExit("Not starting.")
 
     async def read_torque():
         """Per-joint load values as a plain list, or None if not configured.
@@ -147,6 +212,7 @@ async def main():
         return list(load) if isinstance(load, (list, tuple)) else reply
 
     try:
+        await preflight()
         print(f"Tower {state.d['tower_id']} ({state.split(cfg['test_every_nth_tower'])}), "
               f"seed {seed}")
         if cfg.get("gripper_name"):
@@ -161,6 +227,14 @@ async def main():
         await ask("Arm will move to the standby spot in front of the tower. "
                   "Hands out, e-stop ready. Enter: ")
         await go(p0["standby"])
+
+        # ---------------- free-air torque baseline ----------------
+        if args.baseline:
+            import baseline
+            await baseline.run_baseline(go, read_torque, arm, g, cfg, theta,
+                                        data_dir, ask)
+            await go(p0["standby"])
+            return
 
         # ---------------- aim test ----------------
         if args.aim_test:
@@ -189,6 +263,7 @@ async def main():
         # ---------------- main loop ----------------
         csv_path = os.path.join(data_dir, "attempts.csv")
         done = 0
+        attempt_sizes = []        # real attempts only, for the disk running average
         while True:
             b = choose()
             if b is None:
@@ -210,6 +285,13 @@ async def main():
                       f"({state.split(cfg['test_every_nth_tower'])})")
                 continue
 
+            ok, disk_msg = storage.check_before_attempt(data_dir)
+            print(f"  {disk_msg}")
+            if not ok:
+                print("Not starting another attempt. Free some space, then press Enter.")
+                await ask("Enter when there's room (or Ctrl+C to quit): ")
+                continue
+
             layer, slot = b
             state.d["attempts"] += 1
             num = state.d["attempts"]
@@ -225,9 +307,14 @@ async def main():
                     "steps": []}
             p = plan(g, cfg, theta, layer, slot)
             stop_reason, max_px = None, 0.0
+            # Video runs from just before the arm leaves standby until it is back,
+            # so the recording brackets the whole motion rather than just the steps.
+            rec = AttemptRecorder(cams, arm, folder,
+                                  {**cfg, "video": not args.no_video}, read_torque)
             try:
                 # Before-photo from every camera (this is what the model will see).
                 await save_frames(cams, folder, "before")
+                await rec.start()
                 await go(p["clear"])
                 await go(p["start"])
                 await asyncio.sleep(cfg["hold_s"])
@@ -267,9 +354,11 @@ async def main():
                 await go(p["start"])
                 await go(p["clear"])
                 await go(p0["standby"])
+                meta["recording"] = await rec.stop()
                 await save_frames(cams, folder, "after")
             except (KeyboardInterrupt, asyncio.CancelledError):
                 await arm.stop()
+                meta["recording"] = await rec.stop()
                 meta["stop_reason"] = "aborted_by_user"
                 with open(os.path.join(folder, "meta.json"), "w") as fh:
                     json.dump(meta, fh, indent=2, default=str)
@@ -278,6 +367,7 @@ async def main():
                 return
             except Exception as e:
                 await arm.stop()
+                meta["recording"] = await rec.stop()
                 meta["stop_reason"] = f"error: {e}"
                 print(f"\nERROR: {e}\nArm stopped. Check it, jog clear if needed.")
                 stop_reason = "error"
@@ -317,6 +407,13 @@ async def main():
                             "block_removed": removed, "folder": os.path.relpath(folder, data_dir),
                             "note": note})
             state.save()
+            # Measured only now, after the recorder has closed its files - an mp4 that
+            # is still being flushed reads short and would drag the running mean down.
+            disk = storage.report_after_attempt(folder, data_dir)
+            if label != "bad_attempt":
+                attempt_sizes.append(disk["folder_bytes"])
+                if len(attempt_sizes) == 10:
+                    storage.report_running_average(data_dir, attempt_sizes)
             if label == "fell":
                 print("Tower fell. Rebuild it.")
                 await ask("Enter when rebuilt in the taped spot: ")
