@@ -1,0 +1,30 @@
+{
+  "arm_name": "arm",
+  "gripper_name": "gripper",
+  "overview_camera": "overview-cam",
+  "record_cameras": ["overview-cam", "back-cam", "wrist-cam"],
+
+  "pencil_tip_offset_mm": 0,
+
+  "block_length_mm": 75.0,
+  "block_width_mm": 25.0,
+
+  "step_mm": 2.0,
+  "push_depth_mm": 50.0,
+  "start_gap_mm": 8.0,
+  "aim_gap_mm": 3.0,
+  "hold_s": 0.3,
+
+  "clear_distance_mm": 120.0,
+  "standby_distance_mm": 250.0,
+  "standby_height_mm": 150.0,
+  "min_push_height_mm": 50.0,
+
+  "marker_id": null,
+  "marker_move_px": 3.0,
+
+  "torque_command": null,
+
+  "data_dir": "data",
+  "test_every_nth_tower": 5
+}

@@ -1,0 +1,212 @@
+{
+  "modules": [
+    {
+      "type": "registry",
+      "version": "latest",
+      "module_id": "viam:camera-calibration",
+      "name": "viam_camera-calibration"
+    }
+  ],
+  "components": [
+    {
+      "api": "rdk:component:pose_tracker",
+      "model": "viam:camera-calibration:charuco",
+      "attributes": {
+        "squares_x": 14.0,
+        "dictionary": "DICT_5X5_100",
+        "camera": "cam",
+        "square_length_mm": 20.0,
+        "squares_y": 9.0,
+        "marker_length_mm": 15.0
+      },
+      "name": "calibration-charuco"
+    },
+    {
+      "model": "viam:camera:realsense",
+      "api": "rdk:component:camera",
+      "attributes": {
+        "sensors": [
+          "color"
+        ],
+        "serial_number": "017322075508",
+        "width_px": 640.0,
+        "height_px": 480.0
+      },
+      "name": "left-cam"
+    },
+    {
+      "model": "viam:camera:realsense",
+      "api": "rdk:component:camera",
+      "attributes": {
+        "sensors": [
+          "color"
+        ],
+        "serial_number": "817512070496",
+        "width_px": 640.0,
+        "height_px": 480.0
+      },
+      "name": "back-cam"
+    },
+    {
+      "api": "rdk:component:camera",
+      "model": "viam:camera:realsense",
+      "attributes": {
+        "sensors": [
+          "color"
+        ],
+        "serial_number": "243322072782",
+        "width_px": 640.0,
+        "height_px": 480.0
+      },
+      "name": "right-cam"
+    }
+  ],
+  "fragments": [
+    {
+      "id": "01ca42e4-78b9-425c-ae75-1101b9a7f3e8",
+      "variables": {
+        "table-translation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -123.0
+        },
+        "side-wall-translation": {
+          "x": 0.0,
+          "y": 500.0,
+          "z": 300.0
+        },
+        "front-wall-translation": {
+          "x": 740.0,
+          "y": 0.0,
+          "z": 300.0
+        },
+        "ceiling-translation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1050.0
+        }
+      }
+    },
+    {
+      "id": "859f2598-60f1-43a2-8df2-13ffbee949cc",
+      "variables": {
+        "arm-name": "arm",
+        "arm-ip-address": "192.168.1.210",
+        "cam-serial-number": "051122071371",
+        "translation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "base-axis-rotation-degrees": 0.0
+      }
+    },
+    {
+      "id": "b511adfa-80ab-4a70-9bd5-fbb14696b17e"
+    }
+  ],
+  "services": [
+    {
+      "disabled": true,
+      "model": "hackathons:8ce08475-ece9-436b-acd5-2d213944fb83:generic-service",
+      "api": "rdk:service:generic",
+      "attributes": {
+        "gripper": "gripper",
+        "camera": "cam",
+        "arm": "arm",
+        "segmenter": "object-segmenter"
+      },
+      "name": "code-1"
+    },
+    {
+      "api": "rdk:service:vision",
+      "model": "rdk:builtin:color_detector",
+      "attributes": {
+        "detect_color": "#055228",
+        "camera_name": "cam",
+        "hue_tolerance_pct": 0.1,
+        "label": "green",
+        "segment_size_px": 200.0
+      },
+      "name": "color-detector"
+    },
+    {
+      "api": "rdk:service:vision",
+      "model": "viam:vision:detections-to-segments",
+      "attributes": {
+        "camera_name": "cam",
+        "sigma": 0.5,
+        "infer_minimum_depth": true,
+        "detector_name": "color-detector",
+        "mean_k": 5.0
+      },
+      "name": "object-segmenter"
+    },
+    {
+      "model": "viam-labs:vision:yolov8",
+      "api": "rdk:service:vision",
+      "disabled": true,
+      "attributes": {
+        "model_location": ""
+      },
+      "name": "yolo"
+    },
+    {
+      "api": "rdk:service:generic",
+      "model": "viam:camera-calibration:handeye",
+      "attributes": {
+        "pose_tracker": "calibration-charuco",
+        "arm": "arm",
+        "auto_apply_result": false
+      },
+      "name": "calibration-handeye"
+    }
+  ],
+  "fragment_mods": [
+    {
+      "mods": [
+        {
+          "$set": {
+            "components.cam.frame.translation.x": -74.12233331011437,
+            "components.cam.frame.orientation.value.z": 0.9998951794739648,
+            "components.arm.attributes.ufactory-studio-proxy": true,
+            "components.cam.frame.orientation.value.th": -99.27765340164353,
+            "components.cam.frame.orientation.value.x": 0.014282442649585166,
+            "components.cam.frame.orientation.value.y": 0.002375267708856394,
+            "components.cam.frame.translation.z": 20.550125943630984,
+            "components.cam.attributes.align_color_depth": true,
+            "components.cam.frame.translation.y": 32.53671182524586
+          }
+        },
+        {
+          "$set": {
+            "components.arm.frame.orientation.value.x": -0.0012412391817838296,
+            "components.arm.frame.orientation.value.y": -0.003106112861095126,
+            "components.arm.frame.orientation.value.th": -90.80070911972987,
+            "components.arm.frame.orientation.value.z": 0.9999944056784458,
+            "components.arm.frame.translation.y": 35.41919787330631,
+            "components.arm.frame.translation.z": 26.18607717514575,
+            "components.arm.attributes.use_urdfs": true,
+            "components.arm.frame.translation.x": -65.34120695145371
+          }
+        }
+      ],
+      "fragment_id": "859f2598-60f1-43a2-8df2-13ffbee949cc"
+    },
+    {
+      "mods": [
+        {
+          "$set": {
+            "components.wall-front.disabled": true
+          }
+        },
+        {
+          "$set": {
+            "components.wall-side.disabled": true
+          }
+        }
+      ],
+      "fragment_id": "01ca42e4-78b9-425c-ae75-1101b9a7f3e8"
+    }
+  ]
+}

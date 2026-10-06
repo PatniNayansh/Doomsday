@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+# SECRETS - never commit these. They hold live Viam API keys with full write
+# access to the machines. If one ever lands in a commit, rotate the key, don't
+# just delete the file.
+# ---------------------------------------------------------------------------
+Keys.txt
+keys.txt
+jenga_push/viam.env
+viam.env
+install-viam-agent.bat
+secrets/
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Captured data. Never delete or rewrite anything in here, and don't commit it
+# either - it is large, binary, and grows by the hundreds of attempts.
+# ---------------------------------------------------------------------------
+jenga_push/data/
+data/
+
+# Per-rig calibration. Specific to one tower position; regenerate with
+# calibrate.py rather than sharing it.
+jenga_push/calibration.json
+
+# Scratch and build artefacts
+.tmpcfg/
+__pycache__/
+*.pyc
+*.pyo
+config-err.txt
+jenga_push.zip

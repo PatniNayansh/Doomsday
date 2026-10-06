@@ -1,0 +1,38 @@
+{
+  "arm_name": "arm",
+  "gripper_name": "gripper",
+  "overview_camera": "left-cam",
+  "record_cameras": [
+    "left-cam",
+    "right-cam",
+    "back-cam",
+    "cam"
+  ],
+  "pencil_tip_offset_mm": 120.0,
+  "block_length_mm": 75.0,
+  "block_width_mm": 25.0,
+  "step_mm": 2.0,
+  "push_depth_mm": 50.0,
+  "start_gap_mm": 8.0,
+  "aim_gap_mm": 3.0,
+  "hold_s": 0.3,
+  "clear_distance_mm": 120.0,
+  "standby_distance_mm": 250.0,
+  "standby_height_mm": 150.0,
+  "min_push_height_mm": 50.0,
+  "marker_id": 0,
+  "marker_move_px": 3.0,
+  "torque_command": {
+    "load": ""
+  },
+  "data_dir": "data",
+  "test_every_nth_tower": 5,
+  "_notes": "Updated 2026-10-06 after the rig changed. Tower is 10 layers on a raised platform; \"table_z\" in the code is the PLATFORM top, which calibrate.py measures from the two touched bottom corners, so no code change was needed for that. Cameras all live on machine armfarm10. left-cam = raised overview on the clamp arm, looking down at the top block - drives the marker stop rule. right-cam = side view on the white box. back-cam = behind the tower. cam = gripper/wrist. Serials are the librealsense PRODUCT serial, NOT the serial the USB bus reports: left-cam 817512070496 is usb 814113020973 etc. - see context.md. pencil_tip_offset_mm is measured flange face -> pencil tip and is also stored in calibration.json; push_random.py refuses to run if the two disagree.",
+  "cameras": {
+    "left-cam": "arm",
+    "right-cam": "arm",
+    "back-cam": "arm",
+    "cam": "arm"
+  },
+  "default_layers": 10
+}

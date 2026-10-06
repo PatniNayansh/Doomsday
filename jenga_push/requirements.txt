@@ -1,0 +1,5 @@
+viam-sdk
+# Pinned below 5.x: the ArUco calls in common.py (getPredefinedDictionary,
+# ArucoDetector) were written against the OpenCV 4 API.
+opencv-python>=4.8,<5
+numpy

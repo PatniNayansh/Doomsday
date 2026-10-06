@@ -1,0 +1,173 @@
+{
+  "components": [
+    {
+      "api": "rdk:component:pose_tracker",
+      "attributes": {
+        "camera": "cam",
+        "dictionary": "DICT_5X5_100",
+        "marker_length_mm": 15,
+        "square_length_mm": 20,
+        "squares_x": 14,
+        "squares_y": 9
+      },
+      "model": "viam:camera-calibration:charuco",
+      "name": "calibration-charuco"
+    }
+  ],
+  "fragment_mods": [
+    {
+      "fragment_id": "859f2598-60f1-43a2-8df2-13ffbee949cc",
+      "mods": [
+        {
+          "$set": {
+            "components.arm.attributes.ufactory-studio-proxy": true,
+            "components.cam.attributes.align_color_depth": true,
+            "components.cam.frame.orientation.value.th": -99.27765340164353,
+            "components.cam.frame.orientation.value.x": 0.014282442649585166,
+            "components.cam.frame.orientation.value.y": 0.002375267708856394,
+            "components.cam.frame.orientation.value.z": 0.9998951794739648,
+            "components.cam.frame.translation.x": -74.12233331011437,
+            "components.cam.frame.translation.y": 32.53671182524586,
+            "components.cam.frame.translation.z": 20.550125943630984
+          }
+        },
+        {
+          "$set": {
+            "components.arm.attributes.use_urdfs": true,
+            "components.arm.frame.orientation.value.th": -90.80070911972987,
+            "components.arm.frame.orientation.value.x": -0.0012412391817838296,
+            "components.arm.frame.orientation.value.y": -0.003106112861095126,
+            "components.arm.frame.orientation.value.z": 0.9999944056784458,
+            "components.arm.frame.translation.x": -65.34120695145371,
+            "components.arm.frame.translation.y": 35.41919787330631,
+            "components.arm.frame.translation.z": 26.18607717514575
+          }
+        }
+      ]
+    },
+    {
+      "fragment_id": "01ca42e4-78b9-425c-ae75-1101b9a7f3e8",
+      "mods": [
+        {
+          "$set": {
+            "components.wall-front.disabled": true
+          }
+        },
+        {
+          "$set": {
+            "components.wall-side.disabled": true
+          }
+        }
+      ]
+    }
+  ],
+  "fragments": [
+    {
+      "id": "01ca42e4-78b9-425c-ae75-1101b9a7f3e8",
+      "variables": {
+        "ceiling-translation": {
+          "x": 0,
+          "y": 0,
+          "z": 1050
+        },
+        "front-wall-translation": {
+          "x": 740,
+          "y": 0,
+          "z": 300
+        },
+        "side-wall-translation": {
+          "x": 0,
+          "y": 500,
+          "z": 300
+        },
+        "table-translation": {
+          "x": 0,
+          "y": 0,
+          "z": -123
+        }
+      }
+    },
+    {
+      "id": "859f2598-60f1-43a2-8df2-13ffbee949cc",
+      "variables": {
+        "arm-ip-address": "192.168.1.210",
+        "arm-name": "arm",
+        "base-axis-rotation-degrees": 0,
+        "cam-serial-number": "051122071371",
+        "translation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": "b511adfa-80ab-4a70-9bd5-fbb14696b17e"
+    }
+  ],
+  "modules": [
+    {
+      "module_id": "viam:camera-calibration",
+      "name": "viam_camera-calibration",
+      "type": "registry",
+      "version": "latest"
+    }
+  ],
+  "services": [
+    {
+      "api": "rdk:service:generic",
+      "attributes": {
+        "arm": "arm",
+        "camera": "cam",
+        "gripper": "gripper",
+        "segmenter": "object-segmenter"
+      },
+      "disabled": true,
+      "model": "hackathons:8ce08475-ece9-436b-acd5-2d213944fb83:generic-service",
+      "name": "code-1"
+    },
+    {
+      "api": "rdk:service:vision",
+      "attributes": {
+        "camera_name": "cam",
+        "detect_color": "#055228",
+        "hue_tolerance_pct": 0.1,
+        "label": "green",
+        "segment_size_px": 200
+      },
+      "model": "rdk:builtin:color_detector",
+      "name": "color-detector"
+    },
+    {
+      "api": "rdk:service:vision",
+      "attributes": {
+        "camera_name": "cam",
+        "detector_name": "color-detector",
+        "infer_minimum_depth": true,
+        "mean_k": 5,
+        "sigma": 0.5
+      },
+      "model": "viam:vision:detections-to-segments",
+      "name": "object-segmenter"
+    },
+    {
+      "api": "rdk:service:vision",
+      "attributes": {
+        "model_location": ""
+      },
+      "disabled": true,
+      "model": "viam-labs:vision:yolov8",
+      "name": "yolo"
+    },
+    {
+      "api": "rdk:service:generic",
+      "attributes": {
+        "arm": "arm",
+        "auto_apply_result": false,
+        "pose_tracker": "calibration-charuco"
+      },
+      "model": "viam:camera-calibration:handeye",
+      "name": "calibration-handeye"
+    }
+  ]
+}

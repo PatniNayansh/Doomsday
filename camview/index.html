@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jenga Cams</title>
+<style>
+:root{color-scheme:dark light;--bg:#111;--fg:#eee;--card:#1c1c1c;--mut:#999}
+@media (prefers-color-scheme:light){:root{--bg:#f4f4f4;--fg:#111;--card:#fff;--mut:#666}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:18px;margin:0 auto 0 0}
+button,label{font:inherit}button{padding:6px 12px;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.card{background:var(--card);border-radius:8px;overflow:hidden}
+.card video{width:100%;aspect-ratio:4/3;background:#000;display:block;object-fit:contain}
+.meta{padding:8px 10px;display:flex;justify-content:space-between;gap:8px}
+.meta small{color:var(--mut)}.err{color:#e5534b;padding:8px 10px}
+</style></head><body>
+<header><h1>Jenga cams</h1>
+<label><input type="checkbox" id="hideDepth" checked> hide Depth/IR streams</label>
+<button id="refresh">Refresh</button></header>
+<div id="grid"></div>
+<script>
+const grid=document.getElementById('grid'),hide=document.getElementById('hideDepth');
+let streams=[];
+async function start(){
+  streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));streams=[];grid.innerHTML='<div class="err" style="color:inherit">Waiting for camera permission - click Allow in the browser prompt (top-left, near the address bar). If you blocked it, click the lock icon > Site settings > Camera > Allow, then Refresh.</div>';
+  try{(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(t=>t.stop())}
+  catch(e){grid.innerHTML='<div class="err">Camera blocked ('+e.name+'). Click the lock icon next to the URL > Camera > Allow, then Refresh: '+e.message+'</div>';return}
+  grid.innerHTML='';
+  let devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  if(hide.checked)devs=devs.filter(d=>!/(depth|infrared|\bir)\s*$/i.test(d.label.trim()));
+  if(!devs.length)grid.innerHTML='<div class="err">No cameras found.</div>';
+  for(const d of devs){
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML='<video autoplay muted playsinline></video><div class="meta"><span></span><small></small></div>';
+    c.querySelector('span').textContent=d.label||'camera';
+    grid.appendChild(c);
+    try{
+      const s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:d.deviceId},width:640,height:480,frameRate:30}});
+      streams.push(s);c.querySelector('video').srcObject=s;
+      const st=s.getVideoTracks()[0].getSettings();
+      c.querySelector('small').textContent=`${st.width}x${st.height} @ ${Math.round(st.frameRate||0)}fps`;
+    }catch(e){const x=document.createElement('div');x.className='err';x.textContent=e.name+': '+e.message;c.appendChild(x)}
+  }
+}
+hide.onchange=start;document.getElementById('refresh').onclick=start;start();
+</script></body></html>
