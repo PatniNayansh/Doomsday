@@ -52,9 +52,11 @@ See `docs/HARDWARE.md` for serials, IDs, placement targets and the Viam config.
 
 | Path | What it is |
 |---|---|
+| `CLAUDE.md` | entry point for an AI agent working in this repo |
 | `context.md` | **the handoff document.** Authoritative current state |
 | `docs/HARDWARE.md` | the rig, the Viam config, and how to change it |
 | `docs/TROUBLESHOOTING.md` | symptom → cause → fix |
+| `docs/VIAM-FEEDBACK.md` | platform pain points and wins found building this |
 | `claude-code-prompt.md` | the original brief |
 | `viam-changes.md` | the config changes and why, as first written up |
 | `viam-config.json`, `fragments/` | raw pulls of the machine config |
@@ -77,7 +79,7 @@ In `jenga_push/`:
 | `recorder.py` | per-attempt video plus a 20 Hz arm log |
 | `storage.py` | disk guard |
 | `baseline.py` | free-air torque reference beside the tower |
-| `jenga_push/README.md` | the original operator README. **Stale** — see `context.md` §8 |
+| `jenga_push/README.md` | the operator runbook: install, calibrate, test, run |
 
 ## Where the data goes
 

@@ -1,8 +1,16 @@
 # Jenga push-and-record — state of play
 
-**Last updated: 2026-10-06, end of day.** Read this first. Then `README.md` for the
-project, `docs/HARDWARE.md` for the rig, `docs/TROUBLESHOOTING.md` when something breaks,
-and `claude-code-prompt.md` for the original brief.
+**Last updated: 2026-10-06, end of day.** Read this first, then:
+
+| For | Read |
+|---|---|
+| working in this repo as an AI agent | `CLAUDE.md` |
+| the project, repo map, order of operations | `README.md` |
+| running the rig, step by step | `jenga_push/README.md` |
+| machine IDs, camera serials, Viam config | `docs/HARDWARE.md` |
+| a specific error message | `docs/TROUBLESHOOTING.md` |
+| Viam platform pain points found building this | `docs/VIAM-FEEDBACK.md` |
+| the original brief | `claude-code-prompt.md` |
 
 **Where we got to:** the whole stack works end to end except the arm has not yet
 successfully completed a scripted move. Cameras, torque, marker, calibration and all the
@@ -272,9 +280,9 @@ a limited member of the `hackathons` org — `viam machines create` there fails 
 - Automatic slide detection from the side camera.
 - Robot pulling or placing blocks — a person still does that.
 - Any model training, or conversion to LeRobot format.
-- `jenga_push/README.md` is the original operator README and is stale in places: it says
-  torques are not read yet (they are), uses shell `export` rather than `viam.env`, and
-  omits the newer scripts. `README.md` at the repo root is the current one.
+All documentation is current as of 2026-10-06 end of day: `CLAUDE.md` (agent entry point),
+`README.md`, `jenga_push/README.md` (operator runbook, rewritten), `docs/HARDWARE.md`,
+`docs/TROUBLESHOOTING.md` and `docs/VIAM-FEEDBACK.md`.
 
 ---
 
