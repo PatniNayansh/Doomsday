@@ -275,29 +275,121 @@ a limited member of the `hackathons` org — `viam machines create` there fails 
 
 ---
 
-## 7a. Worth evaluating: Viam's `sequences` API
+## 7a. Viam's `sequences` API — evaluated, verdict: partial fit
 
-Found 2026-10-08, after the build. A Viam `Sequence` is a tagged time window on a machine
-part, scoped to `(resource_name, method_name)` pairs, groupable into datasets and exportable
-as Parquet. **One push attempt maps onto it exactly** — the attempt window, the four cameras
-plus the arm's joint/pose methods, the operator's label as a tag, the train/test split as
-dataset membership. `DataClient` has 11 methods for it (`create_sequence`,
-`add_sequences_to_dataset`, `start_sequence_dataset_export`, …).
+Found 2026-10-08 from a Viam engineer pasting `app.viam.com/data/sequences`. Investigated
+properly 2026-10-09. **Read this before redesigning the data pipeline**, and do not act on it
+before the first push succeeds.
 
-We did not use it because it is absent from the docs, from `llms.txt` and from the CLI, so
-the platform survey concluded no episode primitive existed. `recorder.py`, the attempt-folder
-convention, `attempts.csv` and half of `storage.py` duplicate it.
+### What a Sequence is
 
-**The blocker:** a sequence stores nothing — it points at data Viam has already captured, so
-it needs **data capture ON** for those resources. The brief required capture OFF, on the
-grounds that it would double storage. That reasoning only holds if capture runs *alongside*
-local recording; if sequences replace it, it substitutes rather than doubles.
+```
+Sequence { id, part_id, sequence_tags[], created_at, updated_at,
+           start_time, end_time, resources[], dataset_ids[] }
+SequenceResourceFilter { resource_name, method_name }
+```
 
-**Do not change anything before the first push.** Afterwards it is worth a short experiment:
-capture on for `left-cam` and `arm` at a low rate, three attempts, `create_sequence` with the
-label as a tag, into a dataset, then export. If the economics work at the frame rate we need,
-local recording becomes dead code and the dataset stops living on one laptop's D: drive.
-Written up in `docs/VIAM-FEEDBACK.md` §10.
+A tagged time window on a machine part, scoped to `(resource_name, method_name)` pairs,
+groupable into datasets and exportable as a Parquet zip. **It stores no bytes** — it is a
+named, tagged query over data Viam has already captured. 11 methods on
+`DataClient` (not `AppClient`): `create_sequence`, `get_sequence`, `list_sequences`,
+`update_sequence`, `delete_sequence`, `get_sequence_binary_data`,
+`add_sequences_to_dataset`, `remove_sequences_from_dataset`, `sequences_by_dataset_id`,
+`start_sequence_dataset_export`, `get_sequence_dataset_export`.
+
+### How it maps to one push attempt
+
+| Sequence field | Ours | Value |
+|---|---|---|
+| `part_id` | the machine | `1702ef6d-d280-49ae-b01f-e7997cd58e0f` |
+| `start_time` / `end_time` | `meta["start_time"]` / `meta["end_time"]` | standby-out to standby-back |
+| `resources[]` | four cameras + arm reads | `left/right/back/cam × GetImages`, `arm × GetJointPositions`, `arm × GetEndPosition` |
+| `sequence_tags[]` | the operator's one-key label | `slid` / `stuck` / `tower_moved` / `fell` / `bad_attempt`, plus train/test, tower, layer, slot |
+| `dataset_ids[]` | `test_every_nth_tower` | train vs test dataset |
+
+We already log every timestamp a sequence needs.
+
+### The decisive constraint: capture frequency
+
+Viam's capture docs say **"For cameras, `0.5` Hz is a reasonable starting point"** and
+**"High-frequency capture (above 1 Hz for cameras) generates large amounts of data."**
+
+We run the cameras at ~12 fps. So capture is **two orders of magnitude** below our video
+rate. That is not a cost question, it is a design-intent question: data capture is not built
+to be a 12 fps multi-camera video recorder.
+
+Consequence: **sequences cannot replace `recorder.py`.** But at ~1 Hz over a ~45 s attempt
+you would get ~45 frames per camera, which is comparable to one frame per 2 mm push step
+(19 steps). So capture *is* a plausible fit for the **step-level record**, just not the
+continuous video.
+
+### What capture supports (checked, not assumed)
+
+| Component | Capturable methods |
+|---|---|
+| Camera | `ReadImage`, `GetImages`, `NextPointCloud`, `GetWorldPose` |
+| Arm | `GetEndPosition`, `GetJointPositions`, `GetWorldPose` |
+| *every* component | `GetWorldPose` and **`DoCommand`** |
+
+**`DoCommand` is capturable.** So torque via `DoCommand({"load": ""})` can in principle be
+captured and included in a sequence. An earlier note in this file claimed otherwise — that
+was wrong. What is *not* documented anywhere found so far is how to specify the DoCommand
+payload in a capture config (the capture page has no `additional_params` equivalent), so
+whether `{"load": ""}` specifically can be captured is **unverified**.
+
+### What sequences would not give us, regardless
+
+1. **The depth↔image association.** A sequence returns every image in the window. It does
+   not return *the image at +14.0 mm of push depth*. Our step photos are taken deliberately
+   at each increment; a fixed-Hz capture knows nothing about depth. It could be rejoined by
+   timestamp — `meta.json` has `t` per step — but that join is the most valuable column in
+   the dataset and it would be ours to build and validate.
+2. **Marker displacement per step** — computed by us from the overview frame, not captured.
+3. **Game state** — `state.json`, the Jenga rules, which blocks are gone.
+4. **The label as a decision** — a sequence stores it as a tag, but the human keypress and
+   the proposed-vs-confirmed distinction are ours.
+
+### A risk worth stating
+
+The marker stop rule needs **live** frames via `get_images`. Capture does not feed the
+control loop; it runs *in addition* to the live grabs. Turning capture on therefore adds
+load to exactly the pipeline that was rescued from 2811 ms down to 57 ms per grab. Capture
+at 0.5-1 Hz is light, but this is the reason to enable it on **one** camera first and
+re-run `check_setup.py` to confirm the live frame rate held.
+
+### Cost, computed from our measured numbers (no attempt has run yet)
+
+Step photos are deterministic: 19 steps × 4 cameras × ~26 kB ≈ **2.0 MB**, plus before/after
+≈ 0.2 MB. Video at 640×480 CRF 23 over ~45 s ≈ **9-23 MB** for four cameras. Logs
+negligible. So ~**12-26 MB per attempt**; 300 attempts ≈ **6 GB** locally. D: has 293 GB, so
+local storage is a non-issue. Cloud capture at 1 Hz would be a small fraction of that.
+
+### Verdict and the experiment
+
+**Hybrid, not migration.** Keep local recording as the source of truth — it is verified, and
+it is the only thing that can hold 12 fps video, the per-step depth association and the
+torque log. Add sequences *on top* so the dataset becomes queryable, shareable and
+exportable instead of living on one laptop's D: drive.
+
+After the first push succeeds, a ~30 minute experiment:
+
+1. Enable data capture on `left-cam` (`GetImages`, 1 Hz) and `arm`
+   (`GetJointPositions`, `GetEndPosition`) only.
+2. Re-run `check_setup.py` and confirm the live per-camera frame rate has not dropped.
+3. Run three attempts, then `create_sequence` per attempt with the label as a tag.
+4. `add_sequences_to_dataset`, then `start_sequence_dataset_export` and inspect the Parquet.
+5. Try capturing `DoCommand` and find out whether the `{"load": ""}` payload can be
+   specified at all.
+
+If that works, the win is cloud-side dataset management and export for ~15 lines of code —
+not the removal of `recorder.py`.
+
+### Why we missed it
+
+Absent from the docs sitetree, from `llms.txt`, and from every `viam data` subcommand. The
+data docs have a thorough "Manage data" section — capture, sync, schema, query, tag,
+pipelines — with no Sequences page. The only discoverable reference anywhere is one clause in
+`viam dataset export --help`. Written up as the top ask in `docs/VIAM-FEEDBACK.md` §10.
 
 ---
 

@@ -213,10 +213,24 @@ A secondary trap: `AppClient` was checked first and has nothing. Sequences are o
 `MLTrainingClient` split is not obvious from outside, and "sequences" could
 plausibly have been fleet rather than data.
 
+**The fit is partial, and the reason is worth knowing.** Sequences reference
+captured data, and the capture docs advise **0.5 Hz for cameras**, warning that
+**above 1 Hz "generates large amounts of data"**. We run cameras at ~12 fps, two
+orders of magnitude higher. So sequences cannot replace a continuous recorder;
+they fit the step-level record, not video. Nothing in the sequences API surface
+hints at that ceiling — it is only findable in a different docs page.
+
+One correction against our own first reading: `DoCommand` **is** capturable
+("every component also supports `GetWorldPose` and `DoCommand`"), so torque could
+in principle ride along. But the capture page documents no way to specify a
+DoCommand payload, so whether `{"load": ""}` in particular can be captured is
+unverified. That gap matters for any module exposing a feature through
+DoCommand — which, per the praise section below, is the recommended escape hatch.
+
 **Asks:** give sequences a docs page and an `llms.txt` line; add
-`viam data sequences list/create`; and say in the data-capture docs that
-sequences reference captured data, because a project told to turn capture off
-cannot use them at all.
+`viam data sequences list/create`; state in the sequences surface that it depends
+on capture being on and what capture rates are realistic; and document how to
+capture a `DoCommand` with a payload.
 
 ### 11. Docs: great affordance, poor discoverability
 

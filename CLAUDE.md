@@ -90,6 +90,19 @@ be mistaken for a real one.
   the error goes to stderr — piping to `grep` makes a rejection look like an empty result.
   Check raw output before concluding "nothing in the logs".
 
+## Before redesigning the data pipeline
+
+Read `context.md` §7a first. Viam has a `sequences` API — a tagged time window on a part,
+scoped to `(resource_name, method_name)` pairs — that overlaps a lot of what `recorder.py`,
+the attempt-folder convention and `attempts.csv` do. It is undiscoverable (absent from the
+docs, `llms.txt` and the CLI), which is why it was missed first time round. The verdict is
+**hybrid, not migration**, and the reasoning is in §7a. Do not act on it before the first
+push succeeds.
+
+Two related traps: sequences live on `DataClient`, not `AppClient` — checking the wrong
+client makes the whole feature look absent. And a sequence stores no bytes, so it is useless
+unless Viam data capture is on for those resources.
+
 ## The one thing that is easiest to get wrong
 
 **The arm reports its flange, not the pencil tip.** The flange is always
