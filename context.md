@@ -275,6 +275,32 @@ a limited member of the `hackathons` org — `viam machines create` there fails 
 
 ---
 
+## 7a. Worth evaluating: Viam's `sequences` API
+
+Found 2026-10-08, after the build. A Viam `Sequence` is a tagged time window on a machine
+part, scoped to `(resource_name, method_name)` pairs, groupable into datasets and exportable
+as Parquet. **One push attempt maps onto it exactly** — the attempt window, the four cameras
+plus the arm's joint/pose methods, the operator's label as a tag, the train/test split as
+dataset membership. `DataClient` has 11 methods for it (`create_sequence`,
+`add_sequences_to_dataset`, `start_sequence_dataset_export`, …).
+
+We did not use it because it is absent from the docs, from `llms.txt` and from the CLI, so
+the platform survey concluded no episode primitive existed. `recorder.py`, the attempt-folder
+convention, `attempts.csv` and half of `storage.py` duplicate it.
+
+**The blocker:** a sequence stores nothing — it points at data Viam has already captured, so
+it needs **data capture ON** for those resources. The brief required capture OFF, on the
+grounds that it would double storage. That reasoning only holds if capture runs *alongside*
+local recording; if sequences replace it, it substitutes rather than doubles.
+
+**Do not change anything before the first push.** Afterwards it is worth a short experiment:
+capture on for `left-cam` and `arm` at a low rate, three attempts, `create_sequence` with the
+label as a tag, into a dataset, then export. If the economics work at the frame rate we need,
+local recording becomes dead code and the dataset stops living on one laptop's D: drive.
+Written up in `docs/VIAM-FEEDBACK.md` §10.
+
+---
+
 ## 8. Not built yet
 
 - Automatic slide detection from the side camera.

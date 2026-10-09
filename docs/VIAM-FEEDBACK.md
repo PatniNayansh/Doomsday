@@ -168,7 +168,57 @@ the resource list says it is there, the typed lookup says it is not.
 **Ask:** register lazily on lookup, or say "resource type `arm` is not registered — import
 `viam.components.arm` before connecting". The current message points at the wrong thing.
 
-### 10. Docs: great affordance, poor discoverability
+### 10. The data `sequences` API is undiscoverable, and we rebuilt it by hand
+
+Found only because a Viam engineer pasted an app URL
+(`app.viam.com/data/sequences`) the day after the work was done.
+
+A `Sequence` is a tagged time window on a machine part, scoped to specific
+`(resource_name, method_name)` pairs, groupable into datasets and exportable:
+
+```
+Sequence { id, part_id, sequence_tags[], created_at, updated_at,
+           start_time, end_time, resources[], dataset_ids[] }
+```
+
+`DataClient` exposes 11 methods for it: create / get / list / update / delete,
+`get_sequence_binary_data`, `add_sequences_to_dataset`,
+`remove_sequences_from_dataset`, `sequences_by_dataset_id`,
+`start_sequence_dataset_export`, `get_sequence_dataset_export`.
+
+**One Jenga push attempt is exactly a sequence**, one-to-one: the attempt's time
+window, the part, the four cameras plus the arm's joint/pose methods as
+`resources`, the operator's label as a `sequence_tag`, the train/test split as
+dataset membership, and the training export as a sequence dataset export
+(Parquet zip). We wrote `recorder.py`, the attempt-folder convention,
+`attempts.csv` and the disk guard instead.
+
+Where "sequence" appears:
+
+| Where an agent would look | hits |
+|---|---|
+| docs sitetree | 0 |
+| `llms.txt` | 0 |
+| `viam data` subcommands | 0 (`export`, `query`, `delete`, `database`, `tag`, `index`) |
+| Python SDK `DataClient` | 11 methods, one-line docstrings |
+| anywhere discoverable | one clause in `viam dataset export --help` |
+
+So the platform survey concluded there was no episode primitive and we built one.
+**This is the clearest measurable cost of the discoverability gap in this whole
+document: roughly a day of duplicated engineering that one line in `llms.txt`
+would have prevented.**
+
+A secondary trap: `AppClient` was checked first and has nothing. Sequences are on
+`DataClient`. The `AppClient` / `DataClient` / `BillingClient` /
+`MLTrainingClient` split is not obvious from outside, and "sequences" could
+plausibly have been fleet rather than data.
+
+**Asks:** give sequences a docs page and an `llms.txt` line; add
+`viam data sequences list/create`; and say in the data-capture docs that
+sequences reference captured data, because a project told to turn capture off
+cannot use them at all.
+
+### 11. Docs: great affordance, poor discoverability
 
 First attempts at `docs.viam.com` returned JS shells with no content. Then, from a footer line
 found by accident: every page serves Markdown at `.md`, and `llms.txt` exists.
@@ -261,10 +311,14 @@ One config change, found entirely by reading:
 
 ## Top three asks
 
-1. **A plan-only IK / reachability endpoint.** Highest value by a distance.
-2. **Writable `fragment_mods` from the CLI**, plus an error that names the fragment.
-3. **Fix the discovery round-trip**, and make `serial_number` forgiving about which serial it
-   is handed.
+1. **Make `sequences` discoverable** — a docs page, an `llms.txt` line, and a CLI
+   subcommand. This one has a measured cost: roughly a day spent rebuilding a primitive that
+   already existed. Highest return of anything here, and the cheapest to fix.
+2. **A plan-only IK / reachability endpoint.** Highest value of the API asks.
+3. **Writable `fragment_mods` from the CLI**, plus an error that names the fragment.
+
+Close behind: fix the discovery round-trip, and make `serial_number` forgiving about which
+serial it is handed.
 
 Honourable mention: advertise `llms.txt` aggressively. It is great and almost invisible.
 
