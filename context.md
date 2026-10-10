@@ -1,6 +1,7 @@
 # Jenga push-and-record — state of play
 
-**Last updated: 2026-10-06, end of day.** Read this first, then:
+**Last updated: 2026-10-09** (rig work was 2026-10-06; §7a added 10-08 and evaluated
+10-09). Read this first, then:
 
 | For | Read |
 |---|---|
@@ -190,6 +191,32 @@ D:\jenga-data\
 the now-unused `jenga-cams`. `Keys.txt` and `install-viam-agent.bat` also hold keys and are
 gitignored too. **Nothing with a key in it is committed** — verified against staged content
 before the first push.
+
+---
+
+## 5a. Tooling on this laptop
+
+Reconstructed 2026-10-10 — this was dropped in an earlier restructure and no other document
+carried it.
+
+| Thing | Where / what | Gotcha |
+|---|---|---|
+| Viam CLI | `C:\Users\patni\bin\viam.exe`, v1.10.0, logged in as the operator | **Not on PATH in existing shells.** `~/bin` was added to the user PATH, so only new shells see `viam`. Use the full path. v1.11.2+ exists; the update warning is harmless |
+| ffmpeg | `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg*\ffmpeg-*-full_build\bin\ffmpeg.exe` | **Not on PATH.** `shutil.which("ffmpeg")` returns `None` here, which is normal. `recorder.find_ffmpeg()` globs the WinGet folder as a fallback — use that rather than assuming PATH |
+| Python | 3.14 | very new; check wheels if a dependency is added |
+| `viam-sdk` | 0.83.1 | sequences are on `DataClient`; resource types must be imported **before** connecting |
+| `opencv-python` | 4.14, pinned `<5` in `requirements.txt` | pip wants 5.0; the ArUco calls target the 4.x API |
+| `numpy` | 2.4.4 | — |
+| GitHub | repo `PatniNayansh/Doomsday`, private; `gh` authenticated as PatniNayansh | pushes returned HTTP 500 for a stretch on 10-07 — a GitHub-side fault that cleared by itself |
+
+The operator is a Viam engineer and a member of **`viam-dev`** (org
+`e76d1b3b-0468-4efd-bb7f-fb1d2b352fcb`, namespace `viam`) as well as `hackathons` and their
+own org. That is how the `sequences` API in §7a surfaced. Our `armfarm10`-scoped API key
+cannot read `viam-dev` data — `list_sequences` there returns `PERMISSION_DENIED`.
+
+The Claude-in-Chrome extension was **not connected** during this work, so nothing behind a
+login could be read directly. Anything in the Viam app UI has to come from the operator or
+from a connected extension.
 
 ---
 
